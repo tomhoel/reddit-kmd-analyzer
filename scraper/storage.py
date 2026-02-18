@@ -175,48 +175,56 @@ class Storage:
     # Post operations
     # ------------------------------------------------------------------
 
-    def save_post(self, post: RedditPost) -> bool:
+    def save_post(
+        self, post: RedditPost, conn: Optional[sqlite3.Connection] = None
+    ) -> bool:
         """
         Persist a single post.  Silently skips duplicates.
 
         Returns:
             True if inserted, False if already existed.
         """
-        with self._conn() as conn:
-            cur = conn.execute(
-                """
-                INSERT OR IGNORE INTO posts
-                (id, subreddit, title, selftext, author_hash, created_utc,
-                 score, num_comments, permalink, url, is_self, fetched_at, source)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    post.id,
-                    post.subreddit,
-                    post.title,
-                    post.selftext,
-                    post.author_hash,
-                    post.created_utc,
-                    post.score,
-                    post.num_comments,
-                    post.permalink,
-                    post.url,
-                    int(post.is_self),
-                    post.fetched_at,
-                    post.source.value,
-                ),
-            )
-            inserted = cur.rowcount > 0
+        if conn is None:
+            with self._conn() as new_conn:
+                return self.save_post(post, conn=new_conn)
 
-        self._upsert_author(post.author_hash, post.created_utc, post_count_delta=1)
+        cur = conn.execute(
+            """
+            INSERT OR IGNORE INTO posts
+            (id, subreddit, title, selftext, author_hash, created_utc,
+             score, num_comments, permalink, url, is_self, fetched_at, source)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                post.id,
+                post.subreddit,
+                post.title,
+                post.selftext,
+                post.author_hash,
+                post.created_utc,
+                post.score,
+                post.num_comments,
+                post.permalink,
+                post.url,
+                int(post.is_self),
+                post.fetched_at,
+                post.source.value,
+            ),
+        )
+        inserted = cur.rowcount > 0
+
+        self._upsert_author(
+            post.author_hash, post.created_utc, post_count_delta=1, conn=conn
+        )
         return inserted
 
     def save_posts(self, posts: list[RedditPost]) -> int:
         """Batch-save posts. Returns number of new rows inserted."""
         count = 0
-        for post in posts:
-            if self.save_post(post):
-                count += 1
+        with self._conn() as conn:
+            for post in posts:
+                if self.save_post(post, conn=conn):
+                    count += 1
         return count
 
     def get_post(self, post_id: str) -> Optional[dict]:
@@ -271,44 +279,53 @@ class Storage:
     # Comment operations
     # ------------------------------------------------------------------
 
-    def save_comment(self, comment: RedditComment) -> bool:
+    def save_comment(
+        self, comment: RedditComment, conn: Optional[sqlite3.Connection] = None
+    ) -> bool:
         """Persist a single comment. Returns True if new."""
-        with self._conn() as conn:
-            cur = conn.execute(
-                """
-                INSERT OR IGNORE INTO comments
-                (id, post_id, parent_id, body, author_hash, created_utc,
-                 score, depth, is_submitter, permalink, fetched_at, source)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    comment.id,
-                    comment.post_id,
-                    comment.parent_id,
-                    comment.body,
-                    comment.author_hash,
-                    comment.created_utc,
-                    comment.score,
-                    comment.depth,
-                    int(comment.is_submitter),
-                    comment.permalink,
-                    comment.fetched_at,
-                    comment.source.value,
-                ),
-            )
-            inserted = cur.rowcount > 0
+        if conn is None:
+            with self._conn() as new_conn:
+                return self.save_comment(comment, conn=new_conn)
+
+        cur = conn.execute(
+            """
+            INSERT OR IGNORE INTO comments
+            (id, post_id, parent_id, body, author_hash, created_utc,
+             score, depth, is_submitter, permalink, fetched_at, source)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                comment.id,
+                comment.post_id,
+                comment.parent_id,
+                comment.body,
+                comment.author_hash,
+                comment.created_utc,
+                comment.score,
+                comment.depth,
+                int(comment.is_submitter),
+                comment.permalink,
+                comment.fetched_at,
+                comment.source.value,
+            ),
+        )
+        inserted = cur.rowcount > 0
 
         self._upsert_author(
-            comment.author_hash, comment.created_utc, comment_count_delta=1
+            comment.author_hash,
+            comment.created_utc,
+            comment_count_delta=1,
+            conn=conn,
         )
         return inserted
 
     def save_comments(self, comments: list[RedditComment]) -> int:
         """Batch-save comments. Returns number of new rows."""
         count = 0
-        for c in comments:
-            if self.save_comment(c):
-                count += 1
+        with self._conn() as conn:
+            for c in comments:
+                if self.save_comment(c, conn=conn):
+                    count += 1
         return count
 
     def iter_comments(
@@ -636,25 +653,37 @@ class Storage:
         first_seen: int,
         post_count_delta: int = 0,
         comment_count_delta: int = 0,
+        conn: Optional[sqlite3.Connection] = None,
     ) -> None:
         """Upsert author stats atomically."""
         if author_hash == "ANONYMOUS":
             return
-        with self._conn() as conn:
-            conn.execute(
-                """
-                INSERT INTO authors (author_hash, first_seen, comment_count, post_count)
-                VALUES (?, ?, ?, ?)
-                ON CONFLICT(author_hash) DO UPDATE SET
-                    comment_count = comment_count + ?,
-                    post_count    = post_count + ?
-                """,
-                (
+
+        if conn is None:
+            with self._conn() as new_conn:
+                self._upsert_author(
                     author_hash,
                     first_seen,
-                    comment_count_delta,
                     post_count_delta,
                     comment_count_delta,
-                    post_count_delta,
-                ),
-            )
+                    conn=new_conn,
+                )
+            return
+
+        conn.execute(
+            """
+            INSERT INTO authors (author_hash, first_seen, comment_count, post_count)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(author_hash) DO UPDATE SET
+                comment_count = comment_count + ?,
+                post_count    = post_count + ?
+            """,
+            (
+                author_hash,
+                first_seen,
+                comment_count_delta,
+                post_count_delta,
+                comment_count_delta,
+                post_count_delta,
+            ),
+        )
