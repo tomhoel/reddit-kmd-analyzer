@@ -1,0 +1,125 @@
+scraping:
+  delay_seconds: 2.5
+  max_delay_seconds: 60.0
+  min_delay_seconds: 1.0
+  max_posts_per_batch: 100
+  max_retries: 3
+  timeout_seconds: 30
+  respect_night_hours: true
+  night_start_hour: 23   # CET
+  night_end_hour: 6      # CET
+  night_delay_multiplier: 2.0
+  # Subreddits to monitor for Norwegian municipal elections
+  default_subreddits:
+    - norge
+    - norway
+    - norsk
+    - oslo
+    - bergen
+    - trondheim
+    - stavanger
+    - kristiansand
+    - tromsoe
+    - drammen
+  user_agents:
+    - "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+    - "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36"
+    - "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+    - "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_1) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.1 Safari/605.1.15"
+    - "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:120.0) Gecko/20100101 Firefox/120.0"
+    - "Mozilla/5.0 (X11; Linux x86_64; rv:120.0) Gecko/20100101 Firefox/120.0"
+    - "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:119.0) Gecko/20100101 Firefox/119.0"
+    - "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Edg/120.0.0.0"
+    - "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36"
+    - "Mozilla/5.0 (iPhone; CPU iPhone OS 17_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.1 Mobile/15E148 Safari/604.1"
+    - "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.6099.43 Mobile Safari/537.36"
+    - "Mozilla/5.0 (iPad; CPU OS 17_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.1 Mobile/15E148 Safari/604.1"
+
+pushshift:
+  base_url: "https://api.pullpush.io"
+  delay_seconds: 0.5
+  max_results_per_request: 1000
+  timeout_seconds: 60
+  max_retries: 3
+
+reddit:
+  base_url: "https://www.reddit.com"
+  morechildren_url: "https://www.reddit.com/api/morechildren.json"
+  posts_per_page: 25
+  max_comments_per_post: 500
+
+llm:
+  provider: "gemini"        # "gemini", "openai", or "ollama"
+
+gemini:
+  model: "gemini-2.0-flash"
+  batch_size: 20            # Comments per LLM call
+  max_tokens: 4096
+  temperature: 0.1
+  # API key is read from GEMINI_API_KEY environment variable — never put it here
+
+openai:
+  model: "gpt-4o-mini"
+  batch_size: 20            # Comments per LLM call (20 is safe for gpt-4o-mini)
+  max_tokens: 1024
+  temperature: 0.1
+  # API key is read from OPENAI_API_KEY environment variable — never put it here
+
+ollama:
+  base_url: "http://localhost:11434"
+  model: "llama3"
+  fallback_model: "llama2"
+  timeout: 60
+  batch_size: 5
+  max_tokens: 1024
+  temperature: 0.1
+
+analysis:
+  hate_threshold: 0.6       # Score above this is considered hate speech
+  min_comment_length: 10    # Skip very short comments
+  categories:
+    - PERSON_ATTACK
+    - GROUP_HOSTILITY
+    - POLITICAL_TOXICITY
+    - THREATS
+    - DISINFORMATION
+    - CLEAN
+  # Norwegian political keywords for relevance filtering
+  election_keywords:
+    - kommunevalg
+    - stortingsvalg
+    - valgkamp
+    - parti
+    - ordforer
+    - politiker
+    - Arbeiderpartiet
+    - Hoyre
+    - Fremskrittspartiet
+    - Senterpartiet
+    - Sosialistisk
+    - Venstre
+    - KrF
+    - MDG
+    - Rodt
+
+storage:
+  db_path: "data/reddit_kmd.db"
+  json_export_path: "data/exports/"
+  checkpoint_path: "data/checkpoints/"
+
+gdpr:
+  hash_salt: "CHANGE_THIS_TO_A_RANDOM_SECRET_STRING_MINIMUM_32_CHARS"
+  retention_days: 730       # 2 years
+  anonymize_authors: true   # Hash usernames, never store plaintext
+
+monitoring:
+  default_interval_seconds: 3600   # 1 hour
+  max_interval_seconds: 86400      # 24 hours
+  alert_threshold: 70              # Risk score above this triggers alert
+  alert_output: "data/alerts/"
+
+logging:
+  level: "INFO"             # DEBUG, INFO, WARNING, ERROR
+  log_file: "logs/kmd_analyzer.log"
+  max_log_size_mb: 50
+  backup_count: 5

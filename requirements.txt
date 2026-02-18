@@ -1,0 +1,27 @@
+# Reddit KMD Analyzer — Python dependencies
+# Install with: pip install -r requirements.txt
+#
+# Python 3.10+ required (uses match statements and dataclasses with __slots__)
+
+# HTTP / scraping
+requests>=2.31.0          # HTTP client (no selenium, no playwright needed)
+urllib3>=2.0.0            # Used by requests
+
+# LLM — OpenAI API
+openai>=1.30.0            # GPT-4o-mini (fast, cheap, structured JSON output)
+
+# Configuration
+PyYAML>=6.0.1             # config.yaml parsing
+
+# Data serialisation (stdlib sqlite3 is used for storage)
+# No ORM needed — raw sqlite3 for minimal footprint
+
+# Optional: progress bars during long scraping runs
+tqdm>=4.66.0
+
+# Optional: timezone handling (if you need pytz instead of zoneinfo)
+# pytz>=2023.3            # Only needed for Python < 3.9 (zoneinfo is stdlib in 3.9+)
+
+# Development / testing (not required for production)
+pytest>=7.4.0
+pytest-cov>=4.1.0
